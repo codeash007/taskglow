@@ -1,86 +1,57 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, CircleHelp, ListChecks, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Check, ChevronDown, CircleHelp, Flame, ListChecks, Moon, Plus, Sparkles, Sun, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 type Filter = "all" | "active" | "completed";
+type View = "tasks" | "routine";
+type Lang = "mixed" | "hi" | "en";
 type Task = { id: number; title: string; completed: boolean; createdAt: string; accent: string };
 
-const starterTasks: Task[] = [
-  { id: 1, title: "Project ka outline finish karna", completed: true, createdAt: "Aaj", accent: "violet" },
-  { id: 2, title: "Team ke saath stand-up attend karna", completed: false, createdAt: "Aaj", accent: "sky" },
-  { id: 3, title: "15 minute walk ke liye nikalna", completed: false, createdAt: "Aaj", accent: "peach" },
+type Week = { week: string; title: string; subtitle: string; focus: string[]; project: string; quote: string };
+const weeks: Week[] = [
+  { week: "Week 1", title: "Strong start", subtitle: "Foundations / नींव मजबूत करें", focus: ["Java syntax, Big-O + arrays", "Python functions, collections + OOP", "Aptitude baseline + error log"], project: "Set up your GitHub repo and a small data notebook.", quote: "Start small. Stay consistent. / छोटा शुरू करो, लगातार रहो।" },
+  { week: "Week 2", title: "Patterns unlock", subtitle: "Strings, hashing + data handling", focus: ["String, StringBuilder, HashMap", "NumPy arrays + Pandas CSV basics", "Ship one cleaned dataset view"], project: "Build the first filter or chart for your analytics dashboard.", quote: "Patterns make progress visible. / पैटर्न प्रगति को दिखाते हैं।" },
+  { week: "Week 3", title: "Think deeper", subtitle: "Recursion, lists + visualization", focus: ["Recursion, subsets + linked lists", "Matplotlib / Seaborn practice", "SQL SELECT, WHERE, GROUP BY"], project: "Write a short insight report with 3 useful findings.", quote: "Understand before you accelerate. / तेज़ी से पहले समझ ज़रूरी है।" },
+  { week: "Week 4", title: "Build the base", subtitle: "Stack, queue + ML foundations", focus: ["Stack, queue + binary trees", "Train/test split + regression", "Avoid leakage; document decisions"], project: "Create a reproducible ML baseline with a prediction flow.", quote: "Build what you can explain. / वही बनाओ जिसे समझा सको।" },
+  { week: "Week 5", title: "Ship with proof", subtitle: "Trees, heaps + evaluation", focus: ["BST, heap and greedy patterns", "Classification + evaluation metrics", "Precision, recall, F1 and confusion matrix"], project: "Add evaluation metrics and a clean README to your ML project.", quote: "Proof beats promises. / परिणाम वादों से बेहतर हैं।" },
+  { week: "Week 6", title: "Connect the dots", subtitle: "Graphs + deep learning entry", focus: ["BFS, DFS, components + shortest path", "Tensors, neural networks + loss", "Choose PyTorch for practice"], project: "Build a tiny neural-network experiment and record learnings.", quote: "Every concept connects. / हर concept एक-दूसरे से जुड़ा है।" },
+  { week: "Week 7", title: "Explain and revise", subtitle: "DP consolidation + AI application", focus: ["DP basics + mixed timed practice", "Embeddings, prompting + RAG concepts", "Weekly mock, error review + next plan"], project: "Demo your strongest mini project and write the next 7-week plan.", quote: "Revision turns effort into skill. / Revision मेहनत को skill बनाता है।" },
 ];
-
+const starterTasks: Task[] = [
+  { id: 1, title: "Day 1: Java arrays + Python OOP revision", completed: false, createdAt: "Week 1 · आज / Today", accent: "violet" },
+  { id: 2, title: "Aptitude baseline test और error log बनाना", completed: false, createdAt: "Week 1 · Today", accent: "sky" },
+  { id: 3, title: "GitHub repo setup + first meaningful commit", completed: false, createdAt: "Week 1 · Today", accent: "peach" },
+];
 const accentClasses: Record<string, string> = { violet: "task-dot-violet", sky: "task-dot-sky", peach: "task-dot-peach", mint: "task-dot-mint" };
+const bilingual = (hi: string, en: string, lang: Lang) => lang === "hi" ? hi : lang === "en" ? en : `${hi} / ${en}`;
 
 export default function Home() {
-  const [tasks, setTasks] = useState<Task[]>(() => {
-    try {
-      const saved = localStorage.getItem("taskglow.tasks.v1");
-      return saved ? JSON.parse(saved) : starterTasks;
-    } catch { return starterTasks; }
-  });
+  const [tasks, setTasks] = useState<Task[]>(() => { try { const saved = localStorage.getItem("taskglow.tasks.v1"); return saved ? JSON.parse(saved) : starterTasks; } catch { return starterTasks; } });
   const [filter, setFilter] = useState<Filter>("all");
   const [draft, setDraft] = useState("");
-
+  const [view, setView] = useState<View>("tasks");
+  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem("taskglow.lang") as Lang) || "mixed");
+  const [dark, setDark] = useState(() => localStorage.getItem("taskglow.theme") === "dark");
+  const [activeWeek, setActiveWeek] = useState(0);
   useEffect(() => localStorage.setItem("taskglow.tasks.v1", JSON.stringify(tasks)), [tasks]);
-
+  useEffect(() => { localStorage.setItem("taskglow.lang", lang); document.documentElement.classList.toggle("dark-mode", dark); localStorage.setItem("taskglow.theme", dark ? "dark" : "light"); }, [lang, dark]);
   const completed = tasks.filter((task) => task.completed).length;
   const active = tasks.length - completed;
   const progress = tasks.length ? Math.round((completed / tasks.length) * 100) : 0;
   const visibleTasks = useMemo(() => tasks.filter((task) => filter === "all" || (filter === "active" ? !task.completed : task.completed)), [tasks, filter]);
-
-  const addTask = () => {
-    const title = draft.trim();
-    if (!title) { toast.error("Pehle task ka naam likhiye"); return; }
-    const accents = ["violet", "sky", "peach", "mint"];
-    setTasks((current) => [{ id: Date.now(), title, completed: false, createdAt: "Abhi", accent: accents[current.length % accents.length] }, ...current]);
-    setDraft("");
-    toast.success("Task add ho gaya — you’ve got this!");
-  };
-
+  const addTask = () => { const title = draft.trim(); if (!title) { toast.error(bilingual("पहले task का नाम लिखिए", "Please write a task first", lang)); return; } const accents = ["violet", "sky", "peach", "mint"]; setTasks((current) => [{ id: Date.now(), title, completed: false, createdAt: bilingual("अभी", "Just now", lang), accent: accents[current.length % accents.length] }, ...current]); setDraft(""); toast.success(bilingual("Task add हो गया", "Task added — you’ve got this!", lang)); };
   const toggleTask = (id: number) => setTasks((current) => current.map((task) => task.id === id ? { ...task, completed: !task.completed } : task));
-  const deleteTask = (id: number) => { setTasks((current) => current.filter((task) => task.id !== id)); toast("Task remove kar diya"); };
-
-  return (
-    <main className="app-shell">
-      <div className="ambient ambient-one" /><div className="ambient ambient-two" />
-      <div className="topbar">
-        <div className="brand"><span className="brand-spark"><Sparkles size={17} /></span><span>task<span>glow</span></span></div>
-        <button className="help-button" aria-label="Help"><CircleHelp size={18} /><span>Quick guide</span></button>
-      </div>
-
-      <section className="hero-copy">
-        <div>
-          <p className="eyebrow"><span className="eyebrow-dot" /> THURSDAY, 24 DECEMBER 2026</p>
-          <h1>Aaj ka <em>focus.</em></h1>
-          <p className="hero-subtitle">Chhote steps, big progress. Apna next move yahin se start karein.</p>
-        </div>
-        <div className="hero-note"><span>✦</span><div><strong>Bas ek kaam aur.</strong><small>Your momentum is glowing</small></div></div>
-      </section>
-
-      <section className="workspace">
-        <aside className="progress-panel">
-          <div className="panel-label"><span>YOUR PROGRESS</span><span className="spark-mini">✦</span></div>
-          <div className="progress-ring-wrap">
-            <svg className="progress-ring" viewBox="0 0 140 140" aria-label={`${progress}% complete`}><circle className="ring-track" cx="70" cy="70" r="57" /><circle className="ring-value" cx="70" cy="70" r="57" style={{ strokeDashoffset: 358 - (358 * progress) / 100 }} /></svg>
-            <div className="ring-label"><strong>{progress}%</strong><span>complete</span></div><span className="orbit-dot" />
-          </div>
-          <div className="progress-message">{progress === 100 ? "All done! Kya feeling hai." : progress > 0 ? "Nice rhythm, keep going." : "Your first win is waiting."}</div>
-          <div className="stat-list"><div><span className="stat-icon purple"><ListChecks size={15} /></span><span>Total tasks</span><strong>{tasks.length}</strong></div><div><span className="stat-icon blue"><ChevronDown size={15} /></span><span>Completed</span><strong>{completed}</strong></div><div><span className="stat-icon orange"><Sparkles size={15} /></span><span>Remaining</span><strong>{active}</strong></div></div>
-          <div className="tip-card"><span>✦</span><p><strong>Small tip</strong><br />Break a big task into one tiny next step.</p></div>
-        </aside>
-
-        <section className="tasks-panel">
-          <div className="tasks-heading"><div><p className="eyebrow">MY TASKS <span className="task-count">{active} active</span></p><h2>Make it happen.</h2></div><div className="date-chip"><span className="calendar-mark">24</span><span>Today</span></div></div>
-          <form className="add-task" onSubmit={(event) => { event.preventDefault(); addTask(); }}><div className="input-icon"><Plus size={18} /></div><input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Aaj kya karna hai?" aria-label="Add a task" /><button type="submit">Add task <span>↗</span></button></form>
-          <div className="filter-row" role="tablist" aria-label="Filter tasks">{(["all", "active", "completed"] as Filter[]).map((item) => <button key={item} className={filter === item ? "filter-pill selected" : "filter-pill"} onClick={() => setFilter(item)} role="tab" aria-selected={filter === item}>{item === "all" ? "All tasks" : item === "active" ? "Active" : "Completed"}<span>{item === "all" ? tasks.length : item === "active" ? active : completed}</span></button>)}</div>
-          <div className="task-list"><AnimatePresence initial={false} mode="popLayout">{visibleTasks.length ? visibleTasks.map((task, index) => <motion.article layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -16, height: 0, marginBottom: 0 }} transition={{ delay: index * 0.04, duration: .28 }} className={task.completed ? "task-row completed" : "task-row"} key={task.id}><button className={task.completed ? "check-button checked" : "check-button"} onClick={() => toggleTask(task.id)} aria-label={task.completed ? "Mark incomplete" : "Mark complete"}>{task.completed && <Check size={15} strokeWidth={3} />}</button><span className={`task-dot ${accentClasses[task.accent]}`} /><div className="task-content"><p>{task.title}</p><small>{task.completed ? "Completed just now" : task.createdAt}</small></div><button className="delete-button" onClick={() => deleteTask(task.id)} aria-label="Delete task"><Trash2 size={16} /></button></motion.article>) : <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="empty-state"><div className="empty-icon"><Sparkles size={22} /></div><strong>{filter === "completed" ? "Abhi koi completed task nahi" : "List bilkul clear hai"}</strong><span>Upar se ek naya task add karke shuru karein.</span></motion.div>}</AnimatePresence></div>
-          <div className="list-footer"><span><span className="live-dot" /> Saved automatically</span><span>{completed === tasks.length && tasks.length > 0 ? "Day complete ✦" : `${active} tasks left to go`}</span></div>
-        </section>
-      </section>
-      <footer>Built for your everyday wins <span>•</span> taskglow</footer>
-    </main>
-  );
+  const deleteTask = (id: number) => { setTasks((current) => current.filter((task) => task.id !== id)); toast(bilingual("Task remove कर दिया", "Task removed", lang)); };
+  const currentWeek = weeks[activeWeek];
+  return <main className="app-shell">
+    <div className="ambient ambient-one" /><div className="ambient ambient-two" />
+    <div className="topbar"><div className="brand"><span className="brand-spark"><Sparkles size={17} /></span><span>task<span>glow</span></span></div><div className="top-actions"><span className="profile-chip"><span className="avatar">AKD</span><span><b>Ashish Kumar Dubey</b><small>My focus profile</small></span></span><div className="lang-switch">{(["mixed", "hi", "en"] as Lang[]).map((item) => <button key={item} className={lang === item ? "lang-active" : ""} onClick={() => setLang(item)}>{item === "mixed" ? "हिं/EN" : item === "hi" ? "हिं" : "EN"}</button>)}</div><button className="icon-button" onClick={() => setDark((value) => !value)} aria-label="Toggle theme">{dark ? <Sun size={17} /> : <Moon size={17} />}</button><button className="help-button" aria-label="Help"><CircleHelp size={18} /><span>{bilingual("मदद", "Guide", lang)}</span></button></div></div>
+    <section className="hero-copy"><div><p className="eyebrow"><span className="eyebrow-dot" /> THURSDAY, 24 DECEMBER 2026</p><h1>{bilingual("आज का", "Today’s", lang)} <em>{bilingual("focus.", "focus.", lang)}</em></h1><p className="hero-subtitle">{bilingual("छोटे steps, big progress. अपना next move यहीं से शुरू करें।", "Small steps, big progress. Start your next move here.", lang)}</p></div><div className="hero-note"><span>✦</span><div><strong>{bilingual("बस एक काम और।", "One more task.", lang)}</strong><small>Your momentum is glowing</small></div></div></section>
+    <div className="view-switch"><button className={view === "tasks" ? "view-active" : ""} onClick={() => setView("tasks")}><ListChecks size={16} /> {bilingual("मेरे tasks", "My tasks", lang)}</button><button className={view === "routine" ? "view-active" : ""} onClick={() => setView("routine")}><Flame size={16} /> {bilingual("7-week routine", "7-week routine", lang)}</button></div>
+    <section className="workspace">
+      <aside className="progress-panel"><div className="panel-label"><span>{bilingual("YOUR PROGRESS", "आपकी प्रगति", lang)}</span><span className="spark-mini">✦</span></div><div className="progress-ring-wrap"><svg className="progress-ring" viewBox="0 0 140 140" aria-label={`${progress}% complete`}><circle className="ring-track" cx="70" cy="70" r="57" /><circle className="ring-value" cx="70" cy="70" r="57" style={{ strokeDashoffset: 358 - (358 * progress) / 100 }} /></svg><div className="ring-label"><strong>{progress}%</strong><span>{bilingual("complete", "पूरा", lang)}</span></div><span className="orbit-dot" /></div><div className="progress-message">{progress === 100 ? bilingual("All done! क्या feeling है.", "All done! How good does that feel?", lang) : progress > 0 ? bilingual("Nice rhythm, keep going.", "Nice rhythm, keep going.", lang) : bilingual("आपकी first win waiting है.", "Your first win is waiting.", lang)}</div><div className="stat-list"><div><span className="stat-icon purple"><ListChecks size={15} /></span><span>{bilingual("Total tasks", "कुल tasks", lang)}</span><strong>{tasks.length}</strong></div><div><span className="stat-icon blue"><ChevronDown size={15} /></span><span>{bilingual("Completed", "पूरे हुए", lang)}</span><strong>{completed}</strong></div><div><span className="stat-icon orange"><Sparkles size={15} /></span><span>{bilingual("Remaining", "बाकी", lang)}</span><strong>{active}</strong></div></div><div className="tip-card"><span>✦</span><p><strong>{bilingual("Small tip", "छोटी tip", lang)}</strong><br />{bilingual("Big task को tiny next step में तोड़ें।", "Break a big task into one tiny next step.", lang)}</p></div></aside>
+      {view === "tasks" ? <section className="tasks-panel"><div className="tasks-heading"><div><p className="eyebrow">{bilingual("MY TASKS", "मेरे TASKS", lang)} <span className="task-count">{active} active</span></p><h2>{bilingual("Make it happen.", "करके दिखाना है।", lang)}</h2></div><div className="date-chip"><span className="calendar-mark">24</span><span>{bilingual("आज", "Today", lang)}</span></div></div><form className="add-task" onSubmit={(event) => { event.preventDefault(); addTask(); }}><div className="input-icon"><Plus size={18} /></div><input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={bilingual("आज क्या करना है?", "What needs doing today?", lang)} aria-label="Add a task" /><button type="submit">{bilingual("Add task", "Task जोड़ें", lang)} <span>↗</span></button></form><div className="filter-row" role="tablist">{(["all", "active", "completed"] as Filter[]).map((item) => <button key={item} className={filter === item ? "filter-pill selected" : "filter-pill"} onClick={() => setFilter(item)} role="tab" aria-selected={filter === item}>{item === "all" ? bilingual("All tasks", "सभी tasks", lang) : item === "active" ? bilingual("Active", "चल रहे", lang) : bilingual("Completed", "पूरे हुए", lang)}<span>{item === "all" ? tasks.length : item === "active" ? active : completed}</span></button>)}</div><div className="task-list"><AnimatePresence initial={false} mode="popLayout">{visibleTasks.length ? visibleTasks.map((task, index) => <motion.article layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -16, height: 0, marginBottom: 0 }} transition={{ delay: index * .04, duration: .28 }} className={task.completed ? "task-row completed" : "task-row"} key={task.id}><button className={task.completed ? "check-button checked" : "check-button"} onClick={() => toggleTask(task.id)} aria-label={task.completed ? "Mark incomplete" : "Mark complete"}>{task.completed && <Check size={15} strokeWidth={3} />}</button><span className={`task-dot ${accentClasses[task.accent]}`} /><div className="task-content"><p>{task.title}</p><small>{task.completed ? bilingual("अभी complete किया", "Completed just now", lang) : task.createdAt}</small></div><button className="delete-button" onClick={() => deleteTask(task.id)} aria-label="Delete task"><Trash2 size={16} /></button></motion.article>) : <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="empty-state"><div className="empty-icon"><Sparkles size={22} /></div><strong>{bilingual("List clear है", "Your list is clear", lang)}</strong><span>{bilingual("ऊपर से नया task add करके शुरू करें।", "Add a new task above to get started.", lang)}</span></motion.div>}</AnimatePresence></div><div className="list-footer"><span><span className="live-dot" /> {bilingual("Auto-saved", "अपने आप saved", lang)}</span><span>{active} {bilingual("tasks left", "tasks बाकी", lang)}</span></div></section> : <section className="routine-panel"><div className="routine-head"><div><p className="eyebrow">AI/ML + DSA · 7-WEEK STARTER</p><h2>{bilingual("Your routine, decoded.", "आपका routine, तैयार है।", lang)}</h2><p>{bilingual("आपके PDF roadmap को daily action में बदला गया है।", "Your roadmap is translated into daily action.", lang)}</p></div><span className="hours-badge">~7 hrs/day</span></div><div className="week-tabs">{weeks.map((item, index) => <button key={item.week} className={activeWeek === index ? "week-active" : ""} onClick={() => setActiveWeek(index)}>{index + 1}</button>)}</div><motion.div key={currentWeek.week} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="week-card"><div className="week-card-top"><span className="week-label">{currentWeek.week}</span><span className="week-glow">✦</span></div><h3>{currentWeek.title}</h3><p className="week-subtitle">{currentWeek.subtitle}</p><div className="focus-list">{currentWeek.focus.map((item) => <div key={item}><span className="focus-check"><Check size={13} /></span>{item}</div>)}</div><div className="project-line"><strong>Project move / अगला project step</strong><span>{currentWeek.project}</span></div></motion.div><div className="quote-3d"><div className="quote-orb">✦</div><div><small>MOTIVATION DROP · {currentWeek.week.toUpperCase()}</small><strong>“{currentWeek.quote}”</strong><span>— for Ashish Kumar Dubey</span></div></div><div className="daily-block"><div><strong>Daily rhythm / रोज़ का flow</strong><span>7–9 AM DSA · 10–11 AM Aptitude · 11:30–3:30 Project · 8–10 PM AI/ML</span></div><button onClick={() => { setView("tasks"); setDraft(`${currentWeek.week}: `); }}>{bilingual("Task बनाएं", "Make a task", lang)} <Plus size={15} /></button></div></section>}
+    </section><footer>Ashish Kumar Dubey <span>•</span> {bilingual("आपके everyday wins के लिए", "built for your everyday wins", lang)} <span>•</span> taskglow</footer>
+  </main>;
 }
