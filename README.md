@@ -1,14 +1,30 @@
-# TaskGlow Animated Todo
+# TaskGlow
 
-React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
+A bilingual Hindi + English animated todo list and personal AI/ML + DSA study planner for Ashish Kumar Dubey. It includes a seven-week routine, progress tracking, light/dark mode, animated task interactions, and 3D-style motivation cards.
 
-- `pnpm dev`: development server; honors `PORT` (default 3000).
-- `pnpm build` / `pnpm start`: build and serve `dist/index.js` and `dist/public/`.
-- `pnpm db:migrate`: apply checked-in migrations. `pnpm db:push`: generate and apply new schema changes.
-- `pnpm check` / `pnpm test`: types and application tests.
+![TaskGlow dashboard](assets/screenshots/taskglow-dashboard.png)
 
-Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
+## Run locally
 
-`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
+```bash
+pnpm install
+pnpm dev:static
+```
 
-Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+Open `http://localhost:3000` in your browser. For a production static build:
+
+```bash
+pnpm build:static
+```
+
+The static output is written to `dist/public`.
+
+## Netlify settings
+
+Use the GitHub repository `codeash007/taskglow` with these build settings:
+
+- Build command: `pnpm install --frozen-lockfile && pnpm build:static`
+- Publish directory: `dist/public`
+- Site name: `taskglow007`
+
+Tasks, language preference, and theme preference are stored in browser localStorage. They do not sync between devices.
